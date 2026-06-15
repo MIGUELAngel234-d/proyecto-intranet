@@ -1,0 +1,137 @@
+/* ==========================================
+   SISTEMA DE AVISOS (SLIDE-IN Y MODAL)
+   ========================================== */
+
+/* 1. El Slide-in (Notificación flotante) */
+.aviso-slide-in {
+    position: fixed;
+    bottom: -150px; /* Oculto por defecto para hacer la animación */
+    right: 30px;
+    width: 320px;
+    background: #0d1f18;
+    border: 2px solid #52b788;
+    border-radius: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    padding: 20px;
+    z-index: 9998;
+    font-family: 'Outfit', sans-serif;
+    color: #f0fdf4;
+    transition: bottom 0.5s ease-in-out;
+}
+
+.aviso-slide-in.mostrar {
+    bottom: 30px; /* Sube y se muestra */
+}
+
+.aviso-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(82, 183, 136, 0.3);
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+}
+
+.aviso-titulo {
+    color: #95d5b2;
+    font-weight: bold;
+    margin: 0;
+    font-size: 1.1em;
+}
+
+.btn-cerrar-aviso {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 1.2em;
+    cursor: pointer;
+    transition: color 0.3s;
+}
+
+.btn-cerrar-aviso:hover { color: #e63946; }
+
+.aviso-cuerpo p {
+    font-size: 0.9em;
+    margin-bottom: 15px;
+    color: #cbd5e1;
+}
+
+.btn-aviso-accion {
+    display: inline-block;
+    background: #2d6a4f;
+    color: white;
+    padding: 8px 15px;
+    border-radius: 5px;
+    text-decoration: none;
+    font-size: 0.85em;
+    cursor: pointer;
+    border: none;
+    transition: background 0.3s;
+}
+
+.btn-aviso-accion:hover { background: #52b788; }
+
+/* 2. Responsivo (Celulares) */
+@media screen and (max-width: 768px) {
+    .aviso-slide-in {
+        width: 100% !important;
+        right: 0 !important;
+        border-radius: 20px 20px 0 0 !important;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+        /* Aseguramos que se ancle al fondo de la pantalla visual del celular */
+        bottom: -200px; 
+    }
+    .aviso-slide-in.mostrar { 
+        bottom: 0 !important; 
+    }
+    
+    .aviso-modal-content {
+        width: 95%;
+        padding: 20px;
+        max-height: 90vh; /* Evita que el modal se salga de la pantalla */
+        overflow-y: auto; /* Permite scroll solo adentro de la ventanita si el texto es muy largo */
+    }
+}
+
+/* 3. El Modal (Ventana expandida) */
+.aviso-modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0; /* Asegura que cubra el 100% real */
+    width: 100vw; height: 100vh;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(5px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+}
+
+.aviso-modal-overlay.activo {
+    opacity: 1;
+    visibility: visible;
+}
+
+.aviso-modal-content {
+    background: #0d1f18;
+    border: 1px solid #52b788;
+    border-radius: 15px;
+    max-width: 500px;
+    width: 90%;
+    padding: 30px;
+    position: relative;
+    color: #f0fdf4;
+}
+
+.aviso-modal-imagen {
+    width: 100%;
+    max-height: 250px;
+    object-fit: cover;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    display: none; /* Se oculta si no hay imagen */
+}
