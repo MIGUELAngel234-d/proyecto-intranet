@@ -214,3 +214,155 @@ function closeModalOutside(event) {
 }
 
 
+// ==========================================
+// MÓDULO DE AVISOS: LÓGICA DE LA PILA Y MODAL
+// ==========================================
+document.addEventListener("DOMContentLoaded", () => {
+
+    // ==========================================
+    // TRUCO: Calcular ruta base dinámica para CSS e Imágenes
+    // ==========================================
+    let rutaBase = "";
+    const scriptActual = document.querySelector('script[src*="secciones.js"]');
+    if (scriptActual) {
+        rutaBase = scriptActual.getAttribute("src").replace('scripts/secciones.js', '');
+    } else {
+        rutaBase = "../"; // Respaldo
+    }
+
+    const estiloAvisos = document.createElement("link");
+    estiloAvisos.rel = "stylesheet";
+    estiloAvisos.href = rutaBase + "estilos/avisos.css"; 
+    document.head.appendChild(estiloAvisos);
+
+
+    // ==========================================
+    // TRUCO: Inyectar Viewport para que los celulares obedezcan
+    // ==========================================
+    if (!document.querySelector("meta[name='viewport']")) {
+        const viewportMeta = document.createElement("meta");
+        viewportMeta.name = "viewport";
+        viewportMeta.content = "width=device-width, initial-scale=1.0, maximum-scale=1.0";
+        document.head.appendChild(viewportMeta);
+    }
+    
+    // 1. Simulación de datos (Mock Data) - Luego esto vendrá de Python
+    const avisosPendientes = [
+        {
+            id: 1,
+            titulo: "📢 Mantenimiento",
+            texto_corto: "El servidor de la intranet entrará en mantenimiento este fin de semana. Guarden sus avances.",
+            texto_completo: "Estimada comunidad, el servidor principal del laboratorio entrará en mantenimiento profundo este fin de semana a partir del viernes a las 20:00 hrs. Los servicios de la intranet y el foro estarán intermitentes. Agradecemos su comprensión.",
+            imagen_ruta: "", // Sin imagen
+            enlace_url: ""
+        },
+        {
+            id: 2,
+            titulo: "🎉 Concurso de Fotografía",
+            texto_corto: "Participa en el concurso de fotografía documental de la universidad.",
+            texto_completo: "Únete al primer concurso de fotografía documental. Sube tus mejores tomas capturando la esencia de la vida universitaria. Habrá premios para los primeros 3 lugares.",
+            imagen_ruta: rutaBase + "recursos/imagenes/logos/UAM.png", // Imagen de prueba dinámica
+            enlace_url: "https://www.uam.mx"
+        }
+    ];
+
+    // 2. Verificamos la "Galleta del Silencio" (Si ya los cerró hoy, no molestamos)
+    if (document.cookie.includes("avisos_silenciados=true") || avisosPendientes.length === 0) {
+        return; // Detenemos el código aquí, no mostramos nada.
+    }
+
+    let indiceActual = 0;
+
+    // 3. Crear los contenedores HTML dinámicamente
+    // Contenedor del Slide-in
+    const slideIn = document.createElement("div");
+    slideIn.className = "aviso-slide-in";
+    
+    // Contenedor del Modal (Expandido)
+    const modalOverlay = document.createElement("div");
+    modalOverlay.className = "aviso-modal-overlay";
+    modalOverlay.innerHTML = `
+        <div class="aviso-modal-content">
+            <button class="btn-cerrar-aviso" id="btn-cerrar-modal" style="position: absolute; top: 15px; right: 20px;">✖</button>
+            <img src="" alt="Imagen del aviso" class="aviso-modal-imagen" id="modal-img">
+            <h2 id="modal-titulo" style="color: #52b788; margin-top: 0;"></h2>
+            <p id="modal-texto" style="line-height: 1.6; color: #cbd5e1;"></p>
+            <a href="#" target="_blank" id="modal-link" class="btn-aviso-accion" style="display: none; margin-top: 15px;">🔗 Ver más información</a>
+        </div>
+    `;
+
+    document.body.appendChild(slideIn);
+    document.body.appendChild(modalOverlay);
+
+    // 4. Función para dibujar un aviso en pantalla
+    function mostrarAviso(indice) {
+        if (indice >= avisosPendientes.length) {
+            // Si ya no hay avisos en la pila, ocultamos la ventana y creamos la cookie por 24h
+            slideIn.classList.remove("mostrar");
+            // 86400 segundos = 24 horas
+            document.cookie = "avisos_silenciados=true; max-age=86400; path=/;";
+            return;
+        }
+
+        const aviso = avisosPendientes[indice];
+
+        slideIn.innerHTML = `
+            <div class="aviso-header">
+                <h3 class="aviso-titulo">${aviso.titulo}</h3>
+                <button class="btn-cerrar-aviso" id="btn-cerrar-slide">✖</button>
+            </div>
+            <div class="aviso-cuerpo">
+                <p>${aviso.texto_corto}</p>
+                <button class="btn-aviso-accion" id="btn-expandir">Leer más</button>
+            </div>
+        `;
+
+        // Pequeño retraso para que la animación de CSS se note
+        setTimeout(() => slideIn.classList.add("mostrar"), 500);
+
+        // Lógica de los botones del Slide-in
+        document.getElementById("btn-cerrar-slide").addEventListener("click", () => {
+            slideIn.classList.remove("mostrar");
+            indiceActual++;
+            // Esperamos a que baje la ventana para mostrar el siguiente
+            setTimeout(() => mostrarAviso(indiceActual), 500); 
+        });
+
+        document.getElementById("btn-expandir").addEventListener("click", () => {
+            abrirModal(aviso);
+        });
+    }
+
+    // 5. Función para abrir la vista expandida (Modal)
+    function abrirModal(aviso) {
+        document.getElementById("modal-titulo").innerText = aviso.titulo;
+        document.getElementById("modal-texto").innerText = aviso.texto_completo;
+        
+        const img = document.getElementById("modal-img");
+        if (aviso.imagen_ruta) {
+            img.src = aviso.imagen_ruta;
+            img.style.display = "block";
+        } else {
+            img.style.display = "none";
+        }
+
+        const link = document.getElementById("modal-link");
+        if (aviso.enlace_url) {
+            link.href = aviso.enlace_url;
+            link.style.display = "inline-block";
+        } else {
+            link.style.display = "none";
+        }
+
+        modalOverlay.classList.add("activo");
+    }
+
+    // Cerrar el modal
+    document.getElementById("btn-cerrar-modal").addEventListener("click", () => {
+        modalOverlay.classList.remove("activo");
+    });
+
+    // Arrancamos el sistema mostrando el primer aviso de la pila
+    mostrarAviso(indiceActual);
+});
+
