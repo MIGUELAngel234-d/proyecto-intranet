@@ -108,6 +108,46 @@ document.addEventListener('keydown', (event) => {
     }
 });
 
+// ==========================================
+// ACCESO ADMINISTRADOR: MODO CELULAR (5 Toques en el logo)
+// ==========================================
+let contadorToques = 0;
+let temporizadorToques;
+
+// Le ponemos el "oído" a toda la página web
+document.addEventListener("click", (evento) => {
+    
+    // Verificamos si exactamente lo que el usuario tocó tiene la clase 'logo-img'
+    if (evento.target && evento.target.classList.contains("logo-img")) {
+        contadorToques++;
+
+        // Si es el primer toque, iniciamos el reloj de 3 segundos
+        if (contadorToques === 1) {
+            temporizadorToques = setTimeout(() => {
+                contadorToques = 0; // Se acabó el tiempo, reiniciamos
+            }, 3000);
+        }
+
+        // Si logró hacer los 5 toques rápidos...
+        if (contadorToques === 5) {
+            clearTimeout(temporizadorToques); // Apagamos el reloj
+            contadorToques = 0; // Reiniciamos por si acaso
+            
+            // Calculamos la ruta base de forma independiente y segura
+            let rutaCalculada = "";
+            const scriptActual = document.querySelector('script[src*="secciones.js"]');
+            if (scriptActual) {
+                rutaCalculada = scriptActual.getAttribute("src").replace('scripts/secciones.js', '');
+            } else {
+                rutaCalculada = "../"; // Respaldo
+            }
+            
+            // ¡Vámonos al login!
+            window.location.href = rutaCalculada + "vistas/login.html"; 
+        }
+    }
+});
+
 //TABS: ¿Qué es una intranet?
 function switchTab(id, boton) {
 
@@ -214,3 +254,156 @@ function closeModalOutside(event) {
 }
 
 
+// ==========================================
+// MÓDULO DE AVISOS: LÓGICA DE LA PILA Y MODAL
+// ==========================================
+document.addEventListener("DOMContentLoaded", () => {
+
+    // ==========================================
+    // TRUCO: Calcular ruta base dinámica para CSS e Imágenes
+    // ==========================================
+    let rutaBase = "";
+    const scriptActual = document.querySelector('script[src*="secciones.js"]');
+    if (scriptActual) {
+        rutaBase = scriptActual.getAttribute("src").replace('scripts/secciones.js', '');
+    } else {
+        rutaBase = "../"; // Respaldo
+    }
+
+    const estiloAvisos = document.createElement("link");
+    estiloAvisos.rel = "stylesheet";
+    estiloAvisos.href = rutaBase + "estilos/avisos.css"; 
+    document.head.appendChild(estiloAvisos);
+
+
+    // ==========================================
+    // TRUCO: Inyectar Viewport para que los celulares obedezcan
+    // ==========================================
+    if (!document.querySelector("meta[name='viewport']")) {
+        const viewportMeta = document.createElement("meta");
+        viewportMeta.name = "viewport";
+        viewportMeta.content = "width=device-width, initial-scale=1.0, maximum-scale=1.0";
+        document.head.appendChild(viewportMeta);
+    }
+    
+    // 1. Llamamos a Python para que nos dé los avisos reales
+    // Todo inicia con el fetch
+    fetch('/cgi-bin/obtener_avisos.py')
+        .then(respuesta => respuesta.json())
+        .then(avisosPendientes => {
+            
+            // 1. Si de plano no hay avisos en la BD, detenemos todo, no tiene caso mostrar la campana
+            if (avisosPendientes.length === 0) {
+                return; 
+            }
+
+            let indiceActual = 0;
+
+            // 2. Creamos TODOS los contenedores HTML (Slide-in, Modal)
+            const slideIn = document.createElement("div");
+            slideIn.className = "aviso-slide-in";
+            
+            const modalOverlay = document.createElement("div");
+            modalOverlay.className = "aviso-modal-overlay";
+            modalOverlay.innerHTML = `
+                <div class="aviso-modal-content">
+                    <button class="btn-cerrar-aviso" id="btn-cerrar-modal" style="position: absolute; top: 15px; right: 20px;">✖</button>
+                    <img src="" alt="Imagen del aviso" class="aviso-modal-imagen" id="modal-img">
+                    <h2 id="modal-titulo" style="color: #52b788; margin-top: 0;"></h2>
+                    <p id="modal-texto" style="line-height: 1.6; color: #cbd5e1;"></p>
+                    <a href="#" target="_blank" id="modal-link" class="btn-aviso-accion" style="display: none; margin-top: 15px;">🔗 Ver más información</a>
+                </div>
+            `;
+
+            document.body.appendChild(slideIn);
+            document.body.appendChild(modalOverlay);
+
+            // 3. Creamos la Campanita SIEMPRE (para que puedas invocar los avisos si los cerraste)
+            const btnCampana = document.createElement("button");
+            btnCampana.innerHTML = "🔔";
+            btnCampana.title = "Ver avisos nuevamente";
+            btnCampana.style.cssText = "position: fixed; bottom: 30px; left: 30px; background: #2d6a4f; color: white; border: none; border-radius: 50%; width: 50px; height: 50px; font-size: 1.5em; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.5); z-index: 9997; transition: transform 0.3s;";
+            
+            btnCampana.addEventListener("click", () => {
+                // Borramos la cookie de silencio
+                document.cookie = "avisos_silenciados=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+                indiceActual = 0;
+                slideIn.classList.remove("mostrar");
+                setTimeout(() => mostrarAviso(indiceActual), 500);
+            });
+            
+            btnCampana.addEventListener("mouseenter", () => btnCampana.style.transform = "scale(1.1)");
+            btnCampana.addEventListener("mouseleave", () => btnCampana.style.transform = "scale(1)");
+            
+            document.body.appendChild(btnCampana);
+
+            // 4. Funciones
+            function mostrarAviso(indice) {
+                if (indice >= avisosPendientes.length) {
+                    slideIn.classList.remove("mostrar");
+                    document.cookie = "avisos_silenciados=true; max-age=86400; path=/;";
+                    return;
+                }
+
+                const aviso = avisosPendientes[indice];
+
+                slideIn.innerHTML = `
+                    <div class="aviso-header">
+                        <h3 class="aviso-titulo">${aviso.titulo}</h3>
+                        <button class="btn-cerrar-aviso" id="btn-cerrar-slide">✖</button>
+                    </div>
+                    <div class="aviso-cuerpo">
+                        <p>${aviso.texto_corto}</p>
+                        <button class="btn-aviso-accion" id="btn-expandir">Leer más</button>
+                    </div>
+                `;
+
+                setTimeout(() => slideIn.classList.add("mostrar"), 500);
+
+                document.getElementById("btn-cerrar-slide").addEventListener("click", () => {
+                    slideIn.classList.remove("mostrar");
+                    indiceActual++;
+                    setTimeout(() => mostrarAviso(indiceActual), 500); 
+                });
+
+                document.getElementById("btn-expandir").addEventListener("click", () => {
+                    abrirModal(aviso);
+                });
+            }
+
+            function abrirModal(aviso) {
+                document.getElementById("modal-titulo").innerText = aviso.titulo;
+                document.getElementById("modal-texto").innerText = aviso.texto_completo;
+                
+                const img = document.getElementById("modal-img");
+                if (aviso.imagen_ruta) {
+                    img.src = rutaBase + aviso.imagen_ruta;
+                    img.style.display = "block";
+                } else {
+                    img.style.display = "none";
+                }
+
+                const link = document.getElementById("modal-link");
+                if (aviso.enlace_url) {
+                    link.href = aviso.enlace_url;
+                    link.style.display = "inline-block";
+                } else {
+                    link.style.display = "none";
+                }
+
+                modalOverlay.classList.add("activo");
+            }
+
+            document.getElementById("btn-cerrar-modal").addEventListener("click", () => {
+                modalOverlay.classList.remove("activo");
+            });
+
+            // 5. EL ARRANQUE INTELIGENTE
+            // Si NO existe la galleta del silencio, lanzamos la ventana automáticamente
+            if (!document.cookie.includes("avisos_silenciados=true")) {
+                mostrarAviso(indiceActual);
+            }
+            
+        })
+        .catch(error => console.error("Error al conectar con la base de datos de avisos:", error));
+});
