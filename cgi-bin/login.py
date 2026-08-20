@@ -42,12 +42,13 @@ try:
         else:
             conexion = sqlite3.connect(db_path)
             cursor = conexion.cursor()
-            cursor.execute("SELECT password_hash FROM administradores WHERE username = ?", (usuario_ingresado,))
+            cursor.execute("SELECT password_hash, es_principal FROM administradores WHERE username = ?", (usuario_ingresado,))
             resultado = cursor.fetchone()
             conexion.close()
 
             if resultado:
                 password_guardada = resultado[0]
+                es_principal = resultado[1] #sacamos el valor de la bd
                 password_encriptada = encriptar_password(password_ingresado)
                 
                 if password_encriptada == password_guardada:
@@ -55,6 +56,10 @@ try:
                     #se entrega la cookie (el gafete para moverse como administrador y vovler)
                     #================================
                     print("Set-Cookie: admin_uami=true; Path=/; SameSite=Lax")
+                    #2 se entrega la cookie de jefe si es principal (valor 1)
+                    if es_principal == 1:
+                        print("Set-Cookie: es_principal=true; Path=/; SameSite=Lax")
+                    
                     print("Content-Type: text/html; charset=utf-8\n\n")
                     # Redirigimos al nuevo dashboard usando JavaScript
                     print("<script>window.location.href='/cgi-bin/dashboard.py';</script>")

@@ -6,7 +6,7 @@
 .aviso-slide-in {
     position: fixed;
     bottom: -150px; /* Oculto por defecto para hacer la animación */
-    right: 30px;
+    left: 30px;
     width: 320px;
     background: #0d1f18;
     border: 2px solid #52b788;
@@ -75,7 +75,7 @@
 @media screen and (max-width: 768px) {
     .aviso-slide-in {
         width: 100% !important;
-        right: 0 !important;
+        left: 0 !important;
         border-radius: 20px 20px 0 0 !important;
         border-left: none;
         border-right: none;
@@ -129,8 +129,8 @@
 
 .aviso-modal-imagen {
     width: 100%;
-    max-height: 250px;
-    object-fit: cover;
+    max-height: 60vh;
+    object-fit: contain;
     border-radius: 10px;
     margin-bottom: 15px;
     display: none; /* Se oculta si no hay imagen */
